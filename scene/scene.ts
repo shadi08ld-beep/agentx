@@ -1,3 +1,4 @@
+import { createFinale } from "./finale";
 import * as T from "three";
 import { createWorld } from "./geometry";
 import { createProcess } from "./process";
@@ -8,6 +9,8 @@ export function mountScene(stage: HTMLElement) {
   const host = stage.querySelector<HTMLElement>(".canvas-host")!;
   const hero = stage.querySelector<HTMLElement>(".hero")!;
   const steps = Array.from(stage.querySelectorAll<HTMLElement>(".step"));
+  const closing = stage.querySelector<HTMLElement>(".finale")!;
+  let finale: ReturnType<typeof createFinale> | undefined;
   const hint = stage.querySelector<HTMLElement>(".next")!;
   let processScene: ReturnType<typeof createProcess> | undefined;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -72,7 +75,14 @@ export function mountScene(stage: HTMLElement) {
       el.style.setProperty("--show", String(value));
       el.inert = value < 0.05;
     });
-    camera.position.set(0, f.y, f.z);
+    if (p > route.departure)
+      finale ??= createFinale(world.scene, camera.aspect, world.centerY);
+    finale?.update(p, trip.flight);
+    closing.style.setProperty(
+      "--arrival",
+      String(T.MathUtils.smootherstep(p, 4.35, 4.62)),
+    );
+    camera.position.set(trip.x, f.y, f.z);
     camera.rotation.set(f.pitch, trip.yaw, 0);
     world.climb(trip.bend);
     world.update(f);
@@ -104,6 +114,7 @@ export function mountScene(stage: HTMLElement) {
         active.height = height;
       }
       paint(cpu, camera, world, f);
+      finale?.paint(cpu, camera);
       if (f.z < -19) processScene?.paint(cpu, camera);
     }
     if (host.firstChild !== active) host.replaceChildren(active);
@@ -135,6 +146,8 @@ export function mountScene(stage: HTMLElement) {
         Math.sqrt(2400000 / (w * h)),
       );
       renderer?.setDrawingBufferSize(w, h, ratio);
+      finale?.dispose();
+      finale = undefined;
       processScene?.dispose();
       processScene = undefined;
       world?.dispose();
@@ -171,7 +184,13 @@ export function mountScene(stage: HTMLElement) {
     if (reduced.matches || stage.dataset.mode === "static") {
       scrollTo(
         0,
-        to === 0 ? 0 : to === 1 ? hero.offsetHeight : steps[0].offsetTop,
+        to === route.length
+          ? closing.offsetTop
+          : to === 0
+            ? 0
+            : to === 1
+              ? hero.offsetHeight
+              : steps[0].offsetTop,
       );
       return;
     }
@@ -219,6 +238,8 @@ export function mountScene(stage: HTMLElement) {
       canvas.removeEventListener("webglcontextrestored", restore);
       for (const [name, fn] of Object.entries(listeners))
         window.removeEventListener(name, fn);
+      finale?.dispose();
+      finale = undefined;
       processScene?.dispose();
       processScene = undefined;
       world?.dispose();

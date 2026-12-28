@@ -1,3 +1,4 @@
+import { arm, letters } from "../scene/mark";
 import { useId } from "react";
 export default function Brand() {
   const id = useId();
@@ -19,7 +20,7 @@ export default function Brand() {
         </linearGradient>
         <path
           id={id + "-arm"}
-          d="M6 2H34Q40 2 44 7L102 76L126 98H96Q89 98 85 93Z"
+          d={arm}
           fill={"url(#" + id + "-glass)"}
           stroke={"url(#" + id + "-rim)"}
           strokeWidth="1.3"
@@ -34,7 +35,7 @@ export default function Brand() {
       </g>
       <path fill="#000606" d="M15 40H118V60H15Z" />
       <path
-        d="M3 56L11 45L19 56M44 47Q44 45 41 45H33Q30 45 30 48V52Q30 55 33 55H41Q44 55 44 53V50H36M72 45H58V55H72M58 50H70M86 56V45L100 55V44M113 45H129M121 45V56"
+        d={letters}
         fill="none"
         stroke="white"
         strokeWidth="2.7"

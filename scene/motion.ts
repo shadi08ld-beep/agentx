@@ -131,7 +131,10 @@ export function frame(
 
 // One unit is the original 3.5 viewport journey.
 export const route = {
-  length: 3.8,
+  length: 4.8,
+  departure: 3.8,
+  arrival: 4.69,
+  finalZ: -96,
   crestStart: 1.1,
   first: 1.65,
   interval: 0.66,
@@ -148,16 +151,23 @@ export function processFrame(p: number, base: number, mobile: boolean) {
     z -= route.spacing * t;
     turn += Math.sin(Math.PI * t) * (i % 2 ? -1 : 1);
   }
+  const flight = ramp(p, route.departure, route.arrival);
+  const arc = Math.sin(flight * Math.PI);
   return {
-    z,
-    y: base + 2.1 * Math.sin(Math.PI * climb) + turn * 0.52,
-    pitch: -0.24 * Math.sin(Math.PI * climb) - turn * 0.06,
-    yaw: turn * (mobile ? 0.04 : 0.14),
+    flight,
+    x: arc * (mobile ? 0.52 : 1.68),
+    z: MathUtils.lerp(z, route.finalZ, flight),
+    y: base - arc * 0.9 + 2.1 * Math.sin(Math.PI * climb) + turn * 0.52,
+    pitch: 0.064 * arc - 0.24 * Math.sin(Math.PI * climb) - turn * 0.06,
+    yaw: arc * (mobile ? 0.03 : 0.09) + turn * (mobile ? 0.04 : 0.14),
     bend: ramp(p, 1.1, 1.36),
     out: 1 - ramp(p, 1.1, 1.26),
   };
 }
 export function reveal(p: number, i: number) {
   const t = p - station(i);
-  return ramp(t, -0.24, -0.1) * (i === 3 ? 1 : 1 - ramp(t, 0.14, 0.27));
+  return (
+    ramp(t, -0.24, -0.1) *
+    (i === 3 ? 1 - ramp(p, route.departure, 3.97) : 1 - ramp(t, 0.14, 0.27))
+  );
 }

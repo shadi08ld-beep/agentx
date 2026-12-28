@@ -28,7 +28,7 @@ export default function Experience() {
     <>
       <button onClick={() => move(0)}>Home</button>
       <button onClick={() => move(route.first)}>How it works</button>
-      <span>Contact</span>
+      <button onClick={() => move(route.length)}>Contact</button>
     </>
   );
   return (
@@ -162,6 +162,14 @@ export default function Experience() {
             </article>
           </section>
         ))}
+        <section className="finale">
+          <Brand />
+          <div className="closing">
+            <h3>Agent X</h3>
+            <em>Your next customer awaits.</em>
+            <span>Coming soon</span>
+          </div>
+        </section>
       </div>
       <div id="end" />
     </main>
