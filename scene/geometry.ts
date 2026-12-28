@@ -124,6 +124,27 @@ export function createWorld(aspect: number) {
     { transparent: false, depthTest: true, depthWrite: true },
   );
 
+  // Bend the original UV grid along sight rays, retaining the crest silhouette.
+  const slope = new T.PlaneGeometry(1, 1, 160, 160);
+  // Align mesh rows with contours so no triangle straddles the lip.
+  const uv = slope.attributes.uv,
+    pos = slope.attributes.position;
+  for (let i = 0; i < uv.count; i++) {
+    const x = (uv.getX(i) - 0.5) * 5.6;
+    const v = (0.5 - uv.getY(i)) * 2.8;
+    const offset =
+      (mobile ? 0.104 : -0.013) + (0.41 * x * x) / (mobile ? 2.17 : 1.16);
+    const row = v + Math.min(0.85, offset) * (1 - Math.abs(v) / 1.4);
+    uv.setY(i, 0.5 - row / 2.8);
+    pos.setY(i, -row / 2.8);
+  }
+  disposables.push(slope);
+  horizon.material.uniforms.bend = { value: 0 };
+  horizon.material.vertexShader = shaders.hillVertex;
+  function climb(bend: number) {
+    horizon.geometry = bend > 0 ? slope : unitPlane;
+    horizon.material.uniforms.bend.value = bend;
+  }
   // Volumetric atmospheric mist strata staged at real depths beyond the exit
   // (depth-tested against opaque tunnel walls so they never bleed through!)
   const mistSpecs = [
@@ -359,6 +380,7 @@ export function createWorld(aspect: number) {
     scene,
     centerY,
     mobile,
+    climb,
     portal: { portalR, portalCrownY, portalFloorY, drRatios },
     setPointScale(ratio: number, w: number, h: number) {
       const base = ratio * Math.min(w, h) * 0.017 * (timing.startZ / 2);
@@ -367,7 +389,7 @@ export function createWorld(aspect: number) {
     },
     update(f: MotionFrame) {
       const portalOpen = f.veil < 0.998;
-      horizon.visible = portalOpen;
+      horizon.visible = portalOpen && f.z > timing.horizonZ;
       tunnelGroup.visible = portalOpen && f.z > -timing.tunnelDepth - 0.15;
       for (const m of mistMeshes) m.visible = f.emergeDepth > 0.002;
       outcomeParticles.visible = f.emergeDepth > 0.002;

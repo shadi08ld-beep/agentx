@@ -1,11 +1,15 @@
 import * as T from "three";
 import { createWorld } from "./geometry";
-import { frame, timing } from "./motion";
+import { createProcess } from "./process";
+import { frame, timing, route, processFrame, reveal } from "./motion";
 import { paint } from "./software";
 
 export function mountScene(stage: HTMLElement) {
   const host = stage.querySelector<HTMLElement>(".canvas-host")!;
   const hero = stage.querySelector<HTMLElement>(".hero")!;
+  const steps = Array.from(stage.querySelectorAll<HTMLElement>(".step"));
+  const hint = stage.querySelector<HTMLElement>(".next")!;
+  let processScene: ReturnType<typeof createProcess> | undefined;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const canvas = document.createElement("canvas");
   const camera = new T.PerspectiveCamera(
@@ -53,10 +57,29 @@ export function mountScene(stage: HTMLElement) {
   }
   function draw() {
     if (!world || reduced.matches) return;
-    const f = frame(current(), world.centerY, world.mobile);
+    const p = current() * route.length;
+    const f = frame(p, world.centerY, world.mobile);
+    const trip = processFrame(p, world.centerY, world.mobile);
+    if (p > 1) {
+      f.z = trip.z;
+      f.y = trip.y;
+      f.pitch = trip.pitch;
+      f.out = trip.out;
+    }
+    hint.inert = f.out < 0.9;
+    steps.forEach((el, i) => {
+      const value = reveal(p, i);
+      el.style.setProperty("--show", String(value));
+      el.inert = value < 0.05;
+    });
     camera.position.set(0, f.y, f.z);
-    camera.rotation.set(f.pitch, 0, 0);
+    camera.rotation.set(f.pitch, trip.yaw, 0);
+    world.climb(trip.bend);
     world.update(f);
+    if (p > route.crestStart)
+      processScene ??= createProcess(world.scene, camera.aspect);
+    processScene?.update(p, f.z, world.centerY, canvas.height);
+
     stage.style.setProperty("--hero", String(f.hero));
     stage.style.setProperty("--out", String(f.out));
     hero.inert = f.hero < 0.05;
@@ -81,12 +104,15 @@ export function mountScene(stage: HTMLElement) {
         active.height = height;
       }
       paint(cpu, camera, world, f);
+      if (f.z < -19) processScene?.paint(cpu, camera);
     }
     if (host.firstChild !== active) host.replaceChildren(active);
     stage.dataset.mode = active === canvas ? "webgl" : "canvas2d";
   }
   function resize() {
     if (reduced.matches) {
+      hint.inert = false;
+      steps.forEach((el) => (el.inert = false));
       journey = undefined;
       stage.dataset.mode = "reduced";
       hero.inert = false;
@@ -109,6 +135,8 @@ export function mountScene(stage: HTMLElement) {
         Math.sqrt(2400000 / (w * h)),
       );
       renderer?.setDrawingBufferSize(w, h, ratio);
+      processScene?.dispose();
+      processScene = undefined;
       world?.dispose();
       world = createWorld(camera.aspect);
       world.setPointScale(ratio, w, h);
@@ -141,10 +169,17 @@ export function mountScene(stage: HTMLElement) {
   }
   function go(to: number) {
     if (reduced.matches || stage.dataset.mode === "static") {
-      scrollTo(0, to * range());
+      scrollTo(
+        0,
+        to === 0 ? 0 : to === 1 ? hero.offsetHeight : steps[0].offsetTop,
+      );
       return;
     }
-    journey = { from: current(), to, start: performance.now() };
+    journey = {
+      from: current(),
+      to: to / route.length,
+      start: performance.now(),
+    };
     wake();
   }
   function onLoss(e: Event) {
@@ -184,6 +219,8 @@ export function mountScene(stage: HTMLElement) {
       canvas.removeEventListener("webglcontextrestored", restore);
       for (const [name, fn] of Object.entries(listeners))
         window.removeEventListener(name, fn);
+      processScene?.dispose();
+      processScene = undefined;
       world?.dispose();
       renderer?.dispose();
       host.replaceChildren();

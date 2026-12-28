@@ -465,3 +465,115 @@ main:has(.stage:is([data-mode="static"], [data-mode="reduced"])) {
     height: 23%;
   }
 }
+.next {
+  position: absolute;
+  bottom: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  white-space: nowrap;
+  letter-spacing: 0.13em;
+  font-size: clamp(11px, 1vw, 16px);
+  color: #baf6ee;
+  pointer-events: auto;
+  padding: 8px;
+}
+.next svg {
+  animation: nudge 2.4s ease-in-out infinite;
+}
+@keyframes nudge {
+  50% {
+    transform: translateY(4px);
+  }
+}
+.step {
+  pointer-events: none;
+  display: grid;
+  align-items: center;
+  padding: 0 7%;
+  opacity: var(--show, 1);
+  transform: translateY(calc((1 - var(--show, 1)) * 3%));
+}
+.step article {
+  width: 39vw;
+  text-shadow: 0 2px 18px #000;
+}
+.step.right article {
+  justify-self: end;
+}
+.step span {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  font-size: clamp(14px, 1.3vw, 23px);
+  letter-spacing: 0.25em;
+  color: #69f7ea;
+}
+.step span:after {
+  content: "";
+  height: 1px;
+  width: 6em;
+  background: linear-gradient(90deg, #67faeb, transparent);
+}
+.step h3 {
+  margin: 0.4em 0;
+  font:
+    500 min(5.45vw, 10dvh)/0.98 "Cormorant Garamond",
+    serif;
+  letter-spacing: -0.045em;
+}
+.step em {
+  display: block;
+  color: #69f7ea;
+}
+.step article div {
+  font-size: min(1.52vw, 3.6dvh);
+  line-height: 1.52;
+  color: #d3e5e4;
+  max-width: 30em;
+}
+@media (max-aspect-ratio: 1/1) {
+  .next {
+    bottom: 6%;
+  }
+  .step {
+    align-items: start;
+    text-align: center;
+    padding-top: 6dvh;
+  }
+  .step article {
+    width: 100%;
+  }
+  .step span {
+    justify-content: center;
+  }
+  .step span:before {
+    content: "";
+    height: 1px;
+    width: 4em;
+    background: linear-gradient(90deg, transparent, #67faeb);
+  }
+  .step span:after {
+    width: 4em;
+  }
+  .step h3 {
+    font-size: min(11vw, 6.2dvh);
+    margin: 0.28em 0;
+  }
+  .step article div {
+    font-size: min(4.1vw, 2.35dvh);
+    margin: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .next svg {
+    animation: none;
+  }
+}
+.stage:is(:not([data-mode]), [data-mode="static"], [data-mode="reduced"])
+  .step {
+  background: radial-gradient(ellipse at 50% 85%, #004b43, transparent 52%);
+  align-items: center;
+}

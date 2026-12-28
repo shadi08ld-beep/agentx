@@ -368,12 +368,29 @@ void main() {
 // Approved Outcome horizon backdrop at z = -24.0.
 // Always renders the real luminous horizon so it is visible right through the
 // open doorway and 3D corridor, expanding with genuine perspective as you emerge.
+export const hillVertex = `
+varying vec2 v;
+uniform float uvScale,mobile,bend;
+void main(){
+ v=(vec2(uv.x,1.-uv.y)-.5)*uvScale+.5;
+ vec4 wp=modelMatrix*vec4(position,1.);
+ float x=(v.x-.5)*2.;
+ float y=(v.y-mix(.487,.604,mobile))*mix(1.16,2.17,mobile);
+ float slope=max(0.,y-.41*x*x);
+ float rise=bend*7.*(1.-exp(-slope*5.));
+ wp.xy-=vec2(wp.x,wp.y-modelMatrix[3].y)*rise/12.;
+ wp.z+=rise;
+ gl_Position=projectionMatrix*viewMatrix*wp;
+}
+`;
 export const horizon = `
+uniform float bend;
 void main() {
   vec3 mist = vec3(0.13, 0.91, 0.83) + vec3(0.45, 0.09, 0.17) * smoothstep(0.18, 0.82, length(v - 0.5));
   float x = (v.x - 0.5) * 2.0;
   float y = (v.y - mix(0.487, 0.604, mobile)) * mix(1.16, 2.17, mobile);
   float d = y - 0.41 * x * x;
+  if(bend>.98 && d<-.055)discard;
   float spread = bell(x / 0.60);
   float cap = exp(-pow(abs(x) / 0.52, 4.0));
   float falloff = exp(-abs(d) * 4.95);
@@ -401,6 +418,8 @@ void main() {
   col += aqua * rings * cap * silhouette;
   col += vec3(0.93, 1.0, 1.0) * bell(d / 0.00165) * cap;
 
+  col*=mix(1.,smoothstep(-.055,-.005,d),bend);
+  col+=bend*aqua*.19*bell(sin(95.*sqrt(abs(d)+.001))/.12)*smoothstep(0.,.08,d);
   col = mix(col, mist, horizonHaze);
   gl_FragColor = vec4(col + grain(), 1.0);
 }

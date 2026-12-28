@@ -68,7 +68,11 @@ export interface MotionFrame {
   out: number;
 }
 
-export function frame(p: number, centerY: number, mobile: boolean): MotionFrame {
+export function frame(
+  p: number,
+  centerY: number,
+  mobile: boolean,
+): MotionFrame {
   const cp = MathUtils.clamp(p, 0, 1);
   const z = sampleZ(cp);
 
@@ -123,4 +127,37 @@ export function frame(p: number, centerY: number, mobile: boolean): MotionFrame 
     emergeDepth,
     out,
   };
+}
+
+// One unit is the original 3.5 viewport journey.
+export const route = {
+  length: 3.8,
+  crestStart: 1.1,
+  first: 1.65,
+  interval: 0.66,
+  spacing: 14,
+  stationZ: -30,
+};
+export const station = (i: number) => route.first + i * route.interval;
+export function processFrame(p: number, base: number, mobile: boolean) {
+  const climb = ramp(p, route.crestStart, route.first);
+  let z = MathUtils.lerp(timing.endZ, route.stationZ, climb);
+  let turn = 0;
+  for (let i = 0; i < 3; i++) {
+    const t = ramp(p, station(i) + 0.12, station(i + 1) - 0.12);
+    z -= route.spacing * t;
+    turn += Math.sin(Math.PI * t) * (i % 2 ? -1 : 1);
+  }
+  return {
+    z,
+    y: base + 2.1 * Math.sin(Math.PI * climb) + turn * 0.52,
+    pitch: -0.24 * Math.sin(Math.PI * climb) - turn * 0.06,
+    yaw: turn * (mobile ? 0.04 : 0.14),
+    bend: ramp(p, 1.1, 1.36),
+    out: 1 - ramp(p, 1.1, 1.26),
+  };
+}
+export function reveal(p: number, i: number) {
+  const t = p - station(i);
+  return ramp(t, -0.24, -0.1) * (i === 3 ? 1 : 1 - ramp(t, 0.14, 0.27));
 }

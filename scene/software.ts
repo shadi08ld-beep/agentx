@@ -25,6 +25,7 @@ export function paint(
   }
   ctx.fillStyle = "#000405";
   ctx.fillRect(0, 0, w, h);
+  if (f.z <= timing.horizonZ + 0.1) return;
   const horizon = project(
     0,
     world.centerY +
@@ -53,6 +54,28 @@ export function paint(
     ctx.stroke();
   }
   ctx.restore();
+  // Project contour lines on the near slope as the camera ascends.
+  if (f.z < timing.endZ) {
+    ctx.save();
+    ctx.strokeStyle = "#81fff967";
+    for (let j = 1; j <= 26; j++) {
+      const d = j / 26;
+      const z = timing.horizonZ + 7 * (1 - Math.exp(-3 * d));
+      if (z >= f.z - 0.3) continue;
+      ctx.beginPath();
+      for (let k = -32; k <= 32; k++) {
+        const u = k / 32;
+        const v = project(
+          u * camera.aspect * 6,
+          world.centerY + (world.mobile ? -1.248 : 0.156) - u * u * 4 - d * 2,
+          z,
+        );
+        ctx.lineTo(v.x, v.y);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
   function arch(z: number, radius: number, crown: number, floor: number) {
     const center = project(0, crown - radius, z),
       rad = project(radius, crown - radius, z).x - x;
