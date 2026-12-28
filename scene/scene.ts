@@ -1,229 +1,192 @@
 import * as T from "three";
 import { createWorld } from "./geometry";
 import { frame, timing } from "./motion";
-
-function detectSoftwareGl(): boolean {
-  try {
-    const probe = document.createElement("canvas");
-    const gl = probe.getContext("webgl2");
-    if (!gl) return true;
-    const ext = gl.getExtension("WEBGL_debug_renderer_info");
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) ?? "");
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
-  } catch {
-    return false;
-  }
-}
+import { paint } from "./software";
 
 export function mountScene(stage: HTMLElement) {
   const host = stage.querySelector<HTMLElement>(".canvas-host")!;
-  const isSoftwareGl = detectSoftwareGl();
-
-  // Create a fresh canvas per mount so React StrictMode double-mount never
-  // collides with a disposed WebGL context.
+  const hero = stage.querySelector<HTMLElement>(".hero")!;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const canvas = document.createElement("canvas");
-  canvas.setAttribute("aria-hidden", "true");
-  host.replaceChildren(canvas);
-
-  let renderer: T.WebGLRenderer | undefined;
-  try {
-    renderer = new T.WebGLRenderer({
-      canvas,
-      alpha: false,
-      antialias: !isSoftwareGl,
-      powerPreference: "high-performance",
-    });
-    renderer.debug.onShaderError = (gl, program) => {
-      console.error("Agent X WebGL shader error:", gl.getProgramInfoLog(program));
-    };
-  } catch (error) {
-    console.error("Agent X WebGL initialization failed:", error);
-  }
-
   const camera = new T.PerspectiveCamera(
     (2 * Math.atan(0.5) * 180) / Math.PI,
     1,
     0.02,
     60,
   );
-  const hero = stage.querySelector<HTMLElement>(".hero")!;
-  let world: ReturnType<typeof createWorld> | undefined;
-  let progress = 0;
-  let raf = 0;
-  let syncTimer = 0;
-  let last = 0;
-  let renderBusy = false;
-  let renderDirty = false;
+  let renderer: T.WebGLRenderer | undefined,
+    world: ReturnType<typeof createWorld> | undefined;
+  let cpu: CanvasRenderingContext2D | null = null;
+  let failed = false,
+    lost = false,
+    raf = 0,
+    width = 0,
+    height = 0;
   let journey: { from: number; to: number; start: number } | undefined;
-
   const range = () =>
     Math.max(document.documentElement.scrollHeight - innerHeight, 1);
   const current = () => T.MathUtils.clamp(scrollY / range(), 0, 1);
-
-  function afterDraw(cb: () => void) {
-    if (!renderer) {
-      cb();
-      return;
-    }
-    const gl = renderer.getContext() as WebGL2RenderingContext;
-    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    gl.flush();
-    const poll = () => {
-      const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-      if (state === gl.UNSIGNALED) {
-        syncTimer = window.setTimeout(poll, 5);
-      } else {
-        if (sync) gl.deleteSync(sync);
-        syncTimer = window.setTimeout(cb, 24);
-      }
-    };
-    syncTimer = window.setTimeout(poll, 5);
+  function fallback(reason: unknown) {
+    console.warn("Agent X: using Canvas2D perspective rendering", reason);
+    failed = true;
   }
-
+  function initialize() {
+    try {
+      const context = canvas.getContext("webgl2", {
+        alpha: false,
+        powerPreference: "high-performance",
+      });
+      if (!context) {
+        fallback("WebGL2 unavailable");
+        return;
+      }
+      renderer = new T.WebGLRenderer({ canvas, context, alpha: false });
+      renderer.debug.onShaderError = (gl, program, vs, fs) =>
+        fallback([
+          gl.getProgramInfoLog(program),
+          gl.getShaderInfoLog(vs),
+          gl.getShaderInfoLog(fs),
+        ]);
+    } catch (error) {
+      fallback(error);
+    }
+  }
   function draw() {
-    if (!world) return;
-    const f = frame(progress, world.centerY, world.mobile);
+    if (!world || reduced.matches) return;
+    const f = frame(current(), world.centerY, world.mobile);
     camera.position.set(0, f.y, f.z);
     camera.rotation.set(f.pitch, 0, 0);
     world.update(f);
-
     stage.style.setProperty("--hero", String(f.hero));
     stage.style.setProperty("--out", String(f.out));
     hero.inert = f.hero < 0.05;
-
-    if (!renderer || renderer.getContext().isContextLost()) return;
-    renderer.render(world.scene, camera);
+    let active = canvas;
+    if (renderer && !failed && !lost) {
+      try {
+        renderer.render(world.scene, camera);
+      } catch (error) {
+        fallback(error);
+      }
+    }
+    if (failed || lost) {
+      cpu ??= document.createElement("canvas").getContext("2d");
+      if (!cpu) {
+        stage.dataset.mode = "static";
+        hero.inert = false;
+        return;
+      }
+      active = cpu.canvas;
+      if (active.width !== width || active.height !== height) {
+        active.width = width;
+        active.height = height;
+      }
+      paint(cpu, camera, world, f);
+    }
+    if (host.firstChild !== active) host.replaceChildren(active);
+    stage.dataset.mode = active === canvas ? "webgl" : "canvas2d";
   }
-
   function resize() {
-    const w = stage.clientWidth;
-    const h = stage.clientHeight;
+    if (reduced.matches) {
+      journey = undefined;
+      stage.dataset.mode = "reduced";
+      hero.inert = false;
+      return;
+    }
+    if (!stage.dataset.mode || stage.dataset.mode === "reduced")
+      stage.dataset.mode = "starting";
+    const w = stage.clientWidth,
+      h = stage.clientHeight;
     if (!w || !h) return;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-
-    const mobile = w <= h;
-    const pixelBudget = mobile ? 1850000 : 2800000;
-    const maxDpr = isSoftwareGl ? 1 : mobile ? 1.75 : 2;
-    const ratio = Math.min(
-      devicePixelRatio || 1,
-      maxDpr,
-      Math.sqrt(pixelBudget / (w * h)),
-    );
-
-    renderer?.setPixelRatio(ratio);
-    renderer?.setSize(w, h, false);
-
-    world?.dispose();
-    world = createWorld(camera.aspect);
-    world.setPointScale(ratio, w, h);
-
-    progress = current();
-    last = 0;
+    if (!renderer && !failed) initialize();
+    if (width !== w || height !== h || !world) {
+      width = w;
+      height = h;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      const ratio = Math.min(
+        devicePixelRatio || 1,
+        w <= h ? 1.75 : 2,
+        Math.sqrt(2400000 / (w * h)),
+      );
+      renderer?.setDrawingBufferSize(w, h, ratio);
+      world?.dispose();
+      world = createWorld(camera.aspect);
+      world.setPointScale(ratio, w, h);
+    }
     draw();
   }
-
   function tick(now: number) {
     raf = 0;
     if (journey) {
-      const t = Math.min(1, (now - journey.start) / timing.exploreMs);
-      const eased = t * t * t * (t * (t * 6 - 15) + 10);
-      scrollTo(0, range() * T.MathUtils.lerp(journey.from, journey.to, eased));
-      if (t >= 1) journey = undefined;
+      const t = T.MathUtils.clamp(
+        (now - journey.start) / timing.exploreMs,
+        0,
+        1,
+      );
+      scrollTo(
+        0,
+        range() *
+          T.MathUtils.lerp(journey.from, journey.to, t * t * (3 - 2 * t)),
+      );
+      if (t === 1) journey = undefined;
     }
-
-    const target = current();
-    const dt = last > 0 ? Math.min(Math.max(now - last, 4), 34) : 16;
-    last = now;
-
-    if (isSoftwareGl && !journey) {
-      progress = target;
-    } else {
-      const alpha = 1 - Math.exp(-dt / timing.smoothingMs);
-      progress = T.MathUtils.lerp(progress, target, alpha);
-      if (Math.abs(target - progress) < 0.00015) progress = target;
-    }
-
-    renderBusy = true;
-    renderDirty = false;
     draw();
-
-    const finish = () => {
-      renderBusy = false;
-      if (journey || Math.abs(current() - progress) > 0.00015 || renderDirty) {
-        wake();
-      } else {
-        last = 0;
-      }
-    };
-
-    if (isSoftwareGl) {
-      afterDraw(finish);
-    } else {
-      finish();
-    }
+    if (journey) wake();
   }
-
   function wake() {
-    if (renderBusy) {
-      renderDirty = true;
-      return;
-    }
-    if (!raf) {
-      raf = requestAnimationFrame(tick);
-    }
+    if (!raf) raf = requestAnimationFrame(tick);
   }
-
   function cancel() {
     journey = undefined;
   }
-
   function go(to: number) {
-    const target = T.MathUtils.clamp(to, 0, 1);
-    const from = current();
-    if (Math.abs(target - from) < 0.001) return;
-    journey = { from, to: target, start: performance.now() };
+    if (reduced.matches || stage.dataset.mode === "static") {
+      scrollTo(0, to * range());
+      return;
+    }
+    journey = { from: current(), to, start: performance.now() };
     wake();
   }
-
-  function lost(e: Event) {
+  function onLoss(e: Event) {
     e.preventDefault();
+    lost = true;
+    console.warn("Agent X: WebGL context lost");
+    wake();
   }
-
-  canvas.addEventListener("webglcontextlost", lost);
-  canvas.addEventListener("webglcontextrestored", resize);
-
+  function restore() {
+    lost = false;
+    width = 0;
+    resize();
+  }
+  canvas.addEventListener("webglcontextlost", onLoss);
+  canvas.addEventListener("webglcontextrestored", restore);
+  reduced.addEventListener("change", resize);
   const observer = new ResizeObserver(resize);
   observer.observe(stage);
-  resize();
-
-  const listeners: Record<string, EventListener> = {
-    resize,
+  const listeners = {
     scroll: wake,
     wheel: cancel,
     touchstart: cancel,
     keydown: cancel,
+    pageshow: resize,
+    resize,
   };
-  for (const [name, fn] of Object.entries(listeners)) {
+  for (const [name, fn] of Object.entries(listeners))
     window.addEventListener(name, fn, { passive: true });
-  }
-
+  resize();
   return {
     go,
     dispose() {
       cancelAnimationFrame(raf);
-      clearTimeout(syncTimer);
-      canvas.removeEventListener("webglcontextrestored", resize);
-      canvas.removeEventListener("webglcontextlost", lost);
-      for (const [name, fn] of Object.entries(listeners)) {
-        window.removeEventListener(name, fn);
-      }
-      world?.dispose();
       observer.disconnect();
+      reduced.removeEventListener("change", resize);
+      canvas.removeEventListener("webglcontextlost", onLoss);
+      canvas.removeEventListener("webglcontextrestored", restore);
+      for (const [name, fn] of Object.entries(listeners))
+        window.removeEventListener(name, fn);
+      world?.dispose();
       renderer?.dispose();
-      canvas.remove();
+      host.replaceChildren();
     },
   };
 }

@@ -420,7 +420,7 @@ void main() {
 
 export const mistStratumFragment = `
 uniform float emergeDepth;
-uniform float density;
+uniform float density, flash;
 varying vec2 vUv;
 varying vec3 vWorldPos;
 const vec3 aqua = vec3(0.0, 1.0, 0.88);
@@ -428,32 +428,8 @@ void main() {
   vec2 p = vUv * 2.0 - 1.0;
   float glow = exp(-p.x * p.x * 1.8 - p.y * p.y * 4.2);
   float dist = cameraPosition.z - vWorldPos.z;
-  float camFade = smoothstep(0.4, 3.2, dist) * smoothstep(18.0, 5.5, dist);
-  vec3 col = mix(aqua, vec3(0.55, 1.0, 0.96), 0.25) * glow * density * camFade * emergeDepth;
+  float camFade = smoothstep(0.4, 3.2, dist) * (1.0 - smoothstep(5.5, 18.0, dist));
+  vec3 col = mix(aqua, vec3(0.55, 1.0, 0.96), 0.25) * glow * density * (0.29 + 0.46 * flash) * camFade * emergeDepth;
   gl_FragColor = vec4(col, 1.0);
 }
 `;
-
-// Brief, radiant additive teal threshold illumination bloom right at the tunnel exit.
-export const thresholdFlashVertex = `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = vec4(position.xy * 2.0, 0.0, 1.0);
-}
-`;
-
-export const thresholdFlashFragment = `
-uniform float flash;
-varying vec2 vUv;
-void main() {
-  vec2 p = vUv * 2.0 - 1.0;
-  float r = length(p * vec2(0.72, 0.95));
-  float softGlow = 0.36 + 0.64 * exp(-r * r * 1.15);
-  vec3 core = vec3(0.14, 0.48, 0.45);
-  vec3 rim = vec3(0.01, 0.22, 0.20);
-  vec3 col = mix(rim, core, exp(-r * r * 1.4));
-  gl_FragColor = vec4(col * flash * softGlow, 1.0);
-}
-`;
-

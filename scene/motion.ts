@@ -3,7 +3,7 @@ import { MathUtils } from "three";
 export const timing = {
   scrollScreens: 4.5,
   exploreMs: 3600,
-  smoothingMs: 58,
+
   startZ: 6.0,
   portalZ: 0.0,
   tunnelDepth: 4.8,
@@ -23,12 +23,12 @@ export const timing = {
 // the 4.8-unit 3D corridor, and the emergence into the Outcome horizon.
 const Z_KEYS: ReadonlyArray<readonly [number, number, number]> = [
   // [progress p, world z, dz/dp]
-  [0.0, 6.0, -5.5],
-  [0.24, 2.85, -16.5], // Passing Arch 3 (z = 2.85)
-  [0.44, 0.0, -17.0], // Physically crossing Doorway plane (z = 0.0)
-  [0.68, -4.8, -22.5], // Physically exiting 3D Corridor (z = -4.8)
+  [0.0, timing.startZ, -5.5],
+  [0.24, timing.archZ[2], -16.5], // Passing Arch 3 (z = 2.85)
+  [0.44, timing.portalZ, -17.0], // Physically crossing Doorway plane (z = 0.0)
+  [0.68, -timing.tunnelDepth, -22.5], // Physically exiting 3D Corridor (z = -4.8)
   [0.85, -9.2, -21.0], // Gliding out toward the Outcome horizon
-  [1.0, -12.0, -2.5], // Settling into exact Outcome framing
+  [1.0, timing.endZ, 0], // Settling into exact Outcome framing
 ];
 
 function sampleZ(p: number): number {
@@ -101,7 +101,7 @@ export function frame(p: number, centerY: number, mobile: boolean): MotionFrame 
   const flash = ramp(cp, 0.58, 0.675) * (1 - ramp(cp, 0.685, 0.81));
 
   // Keep distant horizon crisp & recognizable even while glimpsed down the tunnel.
-  const horizonHaze = 0.16 * (1 - ramp(cp, 0.64, 0.84));
+  const horizonHaze = 0.06 * (1 - ramp(cp, 0.64, 0.84));
 
   // 3D emergence elements (basin ripples, mist strata, corridor/outcome motes)
   // active throughout traversal and settling cleanly to 0 at p = 1.

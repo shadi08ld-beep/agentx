@@ -138,6 +138,7 @@ export function createWorld(aspect: number) {
       uniforms: {
         emergeDepth: emergeDepthUniform,
         density: { value: spec.density },
+        flash: flashUniform,
       },
       vertexShader: shaders.mistStratumVertex,
       fragmentShader: shaders.mistStratumFragment,
@@ -283,7 +284,11 @@ export function createWorld(aspect: number) {
     const worldFloorY = (0.5 - floorV) * Di;
 
     // (a) Deep 3D extruded inner soffit (ceiling & jamb thickness behind the rim)
-    const soffitProfile = buildArchProfile(worldR, worldArchCenterY, worldFloorY);
+    const soffitProfile = buildArchProfile(
+      worldR,
+      worldArchCenterY,
+      worldFloorY,
+    );
     const soffitGeo = buildExtrudedArchStrip(
       soffitProfile,
       zFront,
@@ -331,12 +336,7 @@ export function createWorld(aspect: number) {
   // ---------------------------------------------------------------------------
   // 5. FULL-DEPTH 3D HERO STARFIELD & FOREGROUND MOTES (z = 0.4 to 5.25)
   // ---------------------------------------------------------------------------
-  const heroStars = createHeroStars(
-    aspect,
-    mobile,
-    heroStarScale,
-    disposables,
-  );
+  const heroStars = createHeroStars(aspect, mobile, heroStarScale, disposables);
   heroStars.renderOrder = 14;
   scene.add(heroStars);
 
@@ -355,29 +355,11 @@ export function createWorld(aspect: number) {
   scene.add(terrainMesh);
   scene.add(crestGlowMesh);
 
-  // ---------------------------------------------------------------------------
-  // 7. BRIEF RADIANT ADDITIVE TEAL THRESHOLD BLOOM (Exit Portal Light)
-  // ---------------------------------------------------------------------------
-  const flashMat = new T.ShaderMaterial({
-    uniforms: { flash: flashUniform },
-    vertexShader: shaders.thresholdFlashVertex,
-    fragmentShader: shaders.thresholdFlashFragment,
-    transparent: true,
-    blending: T.AdditiveBlending,
-    depthTest: false,
-    depthWrite: false,
-  });
-  disposables.push(flashMat);
-  const flashQuad = new T.Mesh(unitPlane, flashMat);
-  flashQuad.renderOrder = 20;
-  flashQuad.frustumCulled = false;
-  flashQuad.visible = false;
-  scene.add(flashQuad);
-
   return {
     scene,
     centerY,
     mobile,
+    portal: { portalR, portalCrownY, portalFloorY, drRatios },
     setPointScale(ratio: number, w: number, h: number) {
       const base = ratio * Math.min(w, h) * 0.017 * (timing.startZ / 2);
       heroStarScale.value = base;
@@ -389,7 +371,6 @@ export function createWorld(aspect: number) {
       tunnelGroup.visible = portalOpen && f.z > -timing.tunnelDepth - 0.15;
       for (const m of mistMeshes) m.visible = f.emergeDepth > 0.002;
       outcomeParticles.visible = f.emergeDepth > 0.002;
-      flashQuad.visible = f.flash > 0.002;
 
       const heroSideVisible = f.z > -0.35;
       terrainMesh.visible = heroSideVisible;
@@ -574,7 +555,10 @@ function createSculptedTerrain(
       const d0 = Math.max(0.1, timing.startZ - z);
       const refU = x / (aspect * d0) + 0.5;
       const refV = 0.5 - y / d0;
-      const refB = Math.max(0, (refV - ridgeScreenY(refU, mobile)) * scaleFactor);
+      const refB = Math.max(
+        0,
+        (refV - ridgeScreenY(refU, mobile)) * scaleFactor,
+      );
 
       refAttr[idx * 3] = refU;
       refAttr[idx * 3 + 1] = refB;
@@ -777,7 +761,8 @@ function createOutcomeParticles(
       x = Math.cos(ang) * rad;
       y = centerY + Math.sin(ang) * rad;
     } else {
-      const spreadX = (1.6 + (-z - timing.tunnelDepth) * 0.52) * Math.max(aspect, 0.75);
+      const spreadX =
+        (1.6 + (-z - timing.tunnelDepth) * 0.52) * Math.max(aspect, 0.75);
       const spreadY = 1.4 + (-z - timing.tunnelDepth) * 0.34;
       x = (random() - 0.5) * 2 * spreadX;
       y = centerY + (random() - 0.5) * 2 * spreadY;

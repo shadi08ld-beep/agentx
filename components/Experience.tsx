@@ -22,6 +22,10 @@ export default function Experience() {
       <div ref={stage} className="stage">
         <div className="canvas-host" aria-hidden="true" />
         <section className="hero">
+          <div aria-hidden="true" className="passage">
+            <div className="arch" />
+            <div className="ground" />
+          </div>
           <header>
             <Brand />
             <button
@@ -70,6 +74,7 @@ export default function Experience() {
           </a>
         </section>
         <section className="outcome">
+          <div aria-hidden="true" className="pool" />
           <div className="label">The Outcome</div>
           <h2>
             A consistent

@@ -330,3 +330,138 @@ main {
   display: block;
 }
 
+/* Normal document flow until hydrated, or when motion is disabled. */
+/* Keep the eventual scroll range during hydration for browser restoration. */
+main {
+  overflow-anchor: none;
+}
+@media (scripting: none), (prefers-reduced-motion: reduce) {
+  main:has(.stage:not([data-mode])) {
+    height: auto !important;
+  }
+}
+main:has(.stage:is([data-mode="static"], [data-mode="reduced"])) {
+  height: auto !important;
+}
+.stage:is(:not([data-mode]), [data-mode="static"], [data-mode="reduced"]) {
+  position: relative;
+  & section {
+    position: relative;
+    height: 100dvh;
+    opacity: 1;
+    transform: none;
+    overflow: hidden;
+  }
+  & .canvas-host {
+    display: none;
+  }
+  & .passage,
+  & .pool {
+    display: block;
+  }
+}
+.passage,
+.pool {
+  display: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.passage {
+  background:
+    radial-gradient(ellipse at 50% 64%, #00685e, transparent 52%),
+    radial-gradient(#baffff 0.8px, transparent 1.5px) 0 0/137px 103px,
+    radial-gradient(#87fff9 0.6px, transparent 1px) 0 0/87px 129px,
+    #000405;
+}
+.arch {
+  --r: min(10.6vw, 15.9dvh);
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: 16.8%;
+  bottom: 13%;
+  width: calc(2 * var(--r));
+  border-radius: var(--r) var(--r) 0 0;
+  background:
+    linear-gradient(transparent 50%, #ccfff9),
+    radial-gradient(ellipse at 50% 33%, #00ac9c, #00f9dd 68%);
+  border: 1px solid white;
+  box-shadow:
+    inset 0 0 2.6vh white,
+    0 0 2vh #00ffe1,
+    0 0 0 1.65vh #003732,
+    0 0 0 1.77vh #00dfc7,
+    0 0 0 3.45vh #002421,
+    0 0 0 3.6vh #00a693,
+    0 0 0 5.5vh #001c18,
+    0 0 0 5.65vh teal;
+}
+.ground {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 33% 13% at 45% 83%,
+      #79fff2,
+      #009687 38%,
+      transparent
+    ),
+    linear-gradient(160deg, #00edcf 45%, #001915 75%, #000405 88%);
+  clip-path: polygon(
+    0 84%,
+    15% 85%,
+    28% 84%,
+    44% 85%,
+    53% 84%,
+    61% 81%,
+    70% 74%,
+    80% 66%,
+    90% 60%,
+    100% 56%,
+    100% 100%,
+    0 100%
+  );
+}
+.pool {
+  background: radial-gradient(ellipse 50% 32% at 50% 54%, #007469, transparent);
+  top: 0;
+}
+.pool:before {
+  content: "";
+  position: absolute;
+  left: 4%;
+  width: 92%;
+  top: 48.7%;
+  height: 44%;
+  border-radius: 50%;
+  background:
+    radial-gradient(
+      ellipse 48% 85% at 50% 0%,
+      white,
+      #00e1cb 24%,
+      transparent 98%
+    ),
+    repeating-radial-gradient(
+      ellipse closest-side,
+      #00af9933,
+      transparent 2px,
+      transparent 7%
+    );
+  filter: drop-shadow(0 -6px 18px #00d5bd66);
+}
+@media (max-aspect-ratio: 1/1) {
+  .arch {
+    --r: min(17.4vw, 10.6dvh);
+    top: 48%;
+    bottom: 9%;
+  }
+  .ground {
+    transform: translateY(5%) scaleY(0.56);
+    transform-origin: 50% 85%;
+  }
+  .pool:before {
+    top: 60.4%;
+    height: 23%;
+  }
+}
