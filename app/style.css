@@ -49,8 +49,11 @@ nav {
   align-items: center;
   white-space: nowrap;
   padding: 0 1.2em 0 0.75em;
-  font-size: clamp(12px, min(1.25vw, 2.1dvh), 17px);
-  height: clamp(44px, 7.2dvh, 68px);
+  font:
+    500 clamp(20px, 1.65vw, 28px)/1 "Cormorant Garamond",
+    serif;
+  letter-spacing: 0.015em;
+  height: clamp(48px, 8.5dvh, 84px);
   border-radius: 999px;
   border: 1px solid #bcfff22e;
   background: linear-gradient(160deg, #d2fff510, transparent 50%), #021212aa;
@@ -62,7 +65,8 @@ nav {
 }
 nav button,
 nav span {
-  padding: 0 1.25em;
+  padding: 0 1.08em;
+  letter-spacing: inherit;
   height: 80%;
   display: flex;
   align-items: center;
@@ -99,18 +103,143 @@ nav .brand {
 .glass {
   filter: drop-shadow(0 0 6px #00ffde88);
 }
-@media (max-width: 600px) {
+nav .dots {
+  display: none;
+}
+@media (max-width: 768px) {
   nav {
-    font-size: clamp(11px, 3.35vw, 15px);
-    height: clamp(44px, 6.5dvh, 56px);
-    padding: 0 0.7em;
+    left: auto;
+    right: 5vw;
+    transform: none;
+    padding: 0;
+    height: 46px;
   }
   nav button,
+  nav .brand,
   nav span {
-    padding: 0 0.74em;
+    display: none;
   }
-  nav .brand {
-    padding: 0 0.7em 0 0.35em;
+  nav .dots {
+    display: flex;
+    width: 66px;
+    height: 100%;
+    justify-content: center;
+    gap: 6px;
+    padding: 0;
+  }
+  .dots i {
+    border-radius: 50%;
+    width: 5px;
+    height: 5px;
+    background: #ecfffd;
+    box-shadow: 0 0 9px #4effe999;
+  }
+}
+html:has(.mobile-menu[open]) {
+  overflow: hidden;
+}
+.mobile-menu {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100dvh;
+  color: white;
+  background:
+    radial-gradient(ellipse 90% 44% at 50% 106%, #008e80aa, transparent 85%),
+    linear-gradient(170deg, #002726ba, #010708ed 42%, #01090ce8);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+}
+.mobile-menu::backdrop {
+  background: #00080799;
+}
+.mobile-menu[open] {
+  display: grid;
+  place-items: center;
+}
+.mobile-menu .logo {
+  position: absolute;
+  top: max(24px, env(safe-area-inset-top));
+  left: 8%;
+  height: clamp(36px, 6dvh, 58px);
+}
+.close {
+  position: absolute;
+  right: 5vw;
+  top: max(16px, env(safe-area-inset-top));
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 1px solid #afffee50;
+  display: grid;
+  place-items: center;
+  background: #abfffa0d;
+}
+.choices {
+  width: 84%;
+  font:
+    500 min(13vw, 9.5dvh)/1.25 "Cormorant Garamond",
+    serif;
+  letter-spacing: -0.035em;
+  counter-reset: item;
+}
+.choices > * {
+  counter-increment: item;
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+  gap: 0.5em;
+  padding: 0.48em 0;
+  border-bottom: 1px solid #92fff731;
+  letter-spacing: inherit;
+}
+.choices > *:first-child {
+  border-top: 1px solid #92fff731;
+}
+.choices > *:before {
+  content: "0" counter(item);
+  font:
+    400 0.26em "DM Sans",
+    sans-serif;
+  color: #6efdec;
+  letter-spacing: 0.12em;
+}
+.choices button:nth-child(2) {
+  font-style: italic;
+  color: #8bfff0;
+}
+.choices span {
+  color: #a7bfbd;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-menu[open] {
+    animation: drop 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .mobile-menu[open] .choices > * {
+    animation: rise 0.45s 0.09s both;
+  }
+  .mobile-menu[open] .choices > *:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .mobile-menu[open] .choices > *:nth-child(3) {
+    animation-delay: 0.21s;
+  }
+  @keyframes drop {
+    from {
+      clip-path: inset(0 0 100% 0 round 0 0 36px 36px);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
   }
 }
 h1,
@@ -210,7 +339,7 @@ h2 {
 }
 .label {
   position: absolute;
-  top: max(12.25%, 72px);
+  top: max(14.2%, 78px);
   display: flex;
   align-items: center;
   gap: 1.8em;
@@ -601,7 +730,7 @@ main:has(.stage:is([data-mode="static"], [data-mode="reduced"])) {
 
 @media (min-aspect-ratio: 1/1) and (max-height: 640px) {
   .label {
-    top: max(13%, 64px);
+    top: max(14%, 67px);
   }
   h2 {
     top: max(31%, 100px);

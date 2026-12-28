@@ -5,17 +5,32 @@ import { mountScene } from "../scene/scene";
 import { timing, route } from "../scene/motion";
 
 export default function Experience() {
+  const menu = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
 
   const travel = useRef<((end: number) => void) | null>(null);
   useEffect(() => {
     const { dispose, go } = mountScene(stage.current!);
     travel.current = go;
-    return dispose;
+    const desktop = matchMedia("(min-width: 769px)");
+    const closeMenu = () => menu.current?.close();
+    desktop.addEventListener("change", closeMenu);
+    return () => {
+      desktop.removeEventListener("change", closeMenu);
+      dispose();
+    };
   }, []);
   function move(end: number) {
+    menu.current?.close();
     travel.current?.(end);
   }
+  const links = (
+    <>
+      <button onClick={() => move(0)}>Home</button>
+      <button onClick={() => move(route.first)}>How it works</button>
+      <span>Contact</span>
+    </>
+  );
   return (
     <main
       style={{
@@ -30,10 +45,32 @@ export default function Experience() {
         >
           <Brand />
         </button>
-        <button onClick={() => move(0)}>Home</button>
-        <button onClick={() => move(route.first)}>How it works</button>
-        <span>Contact</span>
+        {links}
+        <button
+          className="dots"
+          aria-label="Open navigation"
+          aria-haspopup="dialog"
+          onClick={() => menu.current?.showModal()}
+        >
+          <i />
+          <i />
+          <i />
+        </button>
       </nav>
+      <dialog ref={menu} className="mobile-menu" aria-label="Navigation">
+        <Brand />
+        <button
+          className="close"
+          aria-label="Close navigation"
+          onClick={() => menu.current?.close()}
+        >
+          {" "}
+          <svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor">
+            <path d="M3 3L19 19M19 3L3 19" />
+          </svg>
+        </button>
+        <div className="choices">{links}</div>
+      </dialog>
       <div ref={stage} className="stage">
         <div className="canvas-host" aria-hidden="true" />
         <section className="hero">
