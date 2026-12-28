@@ -20,6 +20,13 @@ export default function Experience() {
   return (
     <main style={{ height: timing.scrollScreens * 100 + "svh" }}>
       <div ref={stage} className="stage">
+        <div className="backup" aria-hidden="true">
+          <div className="pool" />
+          <div className="passage">
+            <div className="arch" />
+            <div className="ground" />
+          </div>
+        </div>
         <canvas aria-hidden="true" />
         <section className="hero">
           <header>
@@ -53,12 +60,21 @@ export default function Experience() {
             through
             <br className="mobile" /> your door.
           </p>
-          <button className="explore" onClick={() => move(1)}>
+          <a
+            href="#end"
+            className="explore"
+            onClick={(e) => {
+              if (travel.current) {
+                e.preventDefault();
+                move(1);
+              }
+            }}
+          >
             <em>Explore</em>
             <svg viewBox="0 0 68 18" fill="none" stroke="currentColor">
               <path d="M1 9H65M58 2L66 9L58 16" />
             </svg>
-          </button>
+          </a>
         </section>
         <section className="outcome">
           <div className="label">The Outcome</div>
@@ -71,6 +87,7 @@ export default function Experience() {
           </h2>
         </section>
       </div>
+      <div id="end" />
     </main>
   );
 }

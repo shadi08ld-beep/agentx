@@ -3,11 +3,27 @@ import { createWorld } from "./geometry";
 import { frame, timing } from "./motion";
 
 export function mountScene(stage: HTMLElement) {
-  const renderer = new T.WebGLRenderer({
-    canvas: stage.querySelector("canvas")!,
-    alpha: false,
-    powerPreference: "low-power",
-  });
+  const canvas = stage.querySelector("canvas")!;
+  let renderer: T.WebGLRenderer | undefined;
+  let failed = false;
+  function fallback(error: unknown) {
+    console.warn("Agent X using CSS rendering", error);
+    failed = true;
+    delete stage.dataset.webgl;
+  }
+  try {
+    if (canvas.getContext("webgl2")) {
+      renderer = new T.WebGLRenderer({
+        canvas,
+        alpha: false,
+        powerPreference: "low-power",
+      });
+      renderer.debug.onShaderError = (_, program) =>
+        fallback(_.getProgramInfoLog(program));
+    }
+  } catch (error) {
+    fallback(error);
+  }
   const camera = new T.PerspectiveCamera(
     (2 * Math.atan(0.5) * 180) / Math.PI,
     1,
@@ -24,22 +40,32 @@ export function mountScene(stage: HTMLElement) {
     Math.max(document.documentElement.scrollHeight - innerHeight, 1);
   const current = () => T.MathUtils.clamp(scrollY / range(), 0, 1);
   function draw() {
+    if (!world) return;
     const f = frame(progress, world.center);
     camera.position.set(0, f.y, f.z);
     world.update(f);
     stage.style.setProperty("--hero", String(f.hero));
     stage.style.setProperty("--out", String(f.out));
     hero.inert = f.hero < 0.05;
-    renderer.render(world.scene, camera);
+    stage.style.setProperty("--approach", String(Math.min(1, progress / 0.55)));
+    stage.style.setProperty("--mist", String(f.light));
+    if (!renderer || failed || renderer.getContext().isContextLost()) return;
+    try {
+      renderer.render(world.scene, camera);
+      if (!failed) stage.dataset.webgl = "ready";
+    } catch (error) {
+      fallback(error);
+    }
   }
   function resize() {
     const w = stage.clientWidth,
       h = stage.clientHeight;
+    if (!w || !h) return;
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(2600000 / (w * h)));
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(w, h, false);
+    renderer?.setPixelRatio(ratio);
+    renderer?.setSize(w, h, false);
     world?.dispose();
     world = createWorld(camera.aspect);
     for (const item of world.scene.children)
@@ -80,7 +106,12 @@ export function mountScene(stage: HTMLElement) {
     journey = { from: current(), to, start: performance.now() };
     wake();
   }
-  const canvas = renderer.domElement;
+  function lost() {
+    delete stage.dataset.webgl;
+  }
+  canvas.addEventListener("webglcontextlost", lost);
+  const observer = new ResizeObserver(resize);
+  observer.observe(stage);
   canvas.addEventListener("webglcontextrestored", wake);
   resize();
   const listeners = {
@@ -99,8 +130,11 @@ export function mountScene(stage: HTMLElement) {
       canvas.removeEventListener("webglcontextrestored", wake);
       for (const [name, fn] of Object.entries(listeners))
         window.removeEventListener(name, fn);
-      world.dispose();
-      renderer.dispose();
+      world?.dispose();
+      observer.disconnect();
+      canvas.removeEventListener("webglcontextlost", lost);
+      delete stage.dataset.webgl;
+      renderer?.dispose();
     },
   };
 }
