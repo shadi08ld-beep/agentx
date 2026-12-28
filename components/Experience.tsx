@@ -1,12 +1,12 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import Brand from "./Brand";
 import { mountScene } from "../scene/scene";
 import { timing, route } from "../scene/motion";
 
 export default function Experience() {
   const stage = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+
   const travel = useRef<((end: number) => void) | null>(null);
   useEffect(() => {
     const { dispose, go } = mountScene(stage.current!);
@@ -14,7 +14,6 @@ export default function Experience() {
     return dispose;
   }, []);
   function move(end: number) {
-    setOpen(false);
     travel.current?.(end);
   }
   return (
@@ -23,6 +22,18 @@ export default function Experience() {
         height: (1 + (timing.scrollScreens - 1) * route.length) * 100 + "svh",
       }}
     >
+      <nav aria-label="Main navigation">
+        <button
+          className="brand"
+          aria-label="Agent X home"
+          onClick={() => move(0)}
+        >
+          <Brand />
+        </button>
+        <button onClick={() => move(0)}>Home</button>
+        <button onClick={() => move(route.first)}>How it works</button>
+        <span>Contact</span>
+      </nav>
       <div ref={stage} className="stage">
         <div className="canvas-host" aria-hidden="true" />
         <section className="hero">
@@ -30,24 +41,6 @@ export default function Experience() {
             <div className="arch" />
             <div className="ground" />
           </div>
-          <header>
-            <Brand />
-            <button
-              className="menu"
-              aria-expanded={open}
-              aria-label="Menu"
-              onClick={() => setOpen(!open)}
-            >
-              <i />
-              <i />
-              <i />
-            </button>
-            <nav className={open ? "open" : ""}>
-              <button onClick={() => move(0)}>Home</button>
-              <button onClick={() => move(route.first)}>How it works</button>
-              <span>Contact</span>
-            </nav>
-          </header>
           <h1>
             <em>Agent X</em>More leads.
             <br />

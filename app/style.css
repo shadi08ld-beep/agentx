@@ -39,25 +39,79 @@ section {
 .hero {
   opacity: var(--hero);
 }
-.logo {
-  overflow: visible;
+nav {
+  position: fixed;
+  z-index: 10;
+  top: max(env(safe-area-inset-top), clamp(8px, 2dvh, 24px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  padding: 0 1.2em 0 0.75em;
+  font-size: clamp(12px, min(1.25vw, 2.1dvh), 17px);
+  height: clamp(44px, 7.2dvh, 68px);
+  border-radius: 999px;
+  border: 1px solid #bcfff22e;
+  background: linear-gradient(160deg, #d2fff510, transparent 50%), #021212aa;
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 #ffffff20,
+    0 8px 28px #0005;
+}
+nav button,
+nav span {
+  padding: 0 1.25em;
+  height: 80%;
+  display: flex;
+  align-items: center;
+  border-radius: 99px;
+}
+nav button {
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+nav button:hover,
+nav button:focus-visible {
+  background: #89ffeb14;
+  color: #89ffeb;
+}
+nav .brand {
+  padding: 0 1em 0 0.65em;
+  position: relative;
+  margin-right: 0.4em;
+}
+.brand:after {
+  content: "";
   position: absolute;
-  width: calc(8.55 * var(--u));
-  top: 3.2%;
-  left: 4.5%;
+  right: 0;
+  height: 55%;
+  width: 1px;
+  background: #b7ffef38;
+}
+.logo {
+  height: 74%;
+  width: auto;
+  overflow: visible;
 }
 .glass {
   filter: drop-shadow(0 0 6px #00ffde88);
 }
-nav {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-49%);
-  top: 3.3%;
-  display: flex;
-  gap: calc(6.25 * var(--u));
-  font-size: calc(1.5 * var(--u));
-  white-space: nowrap;
+@media (max-width: 600px) {
+  nav {
+    font-size: clamp(11px, 3.35vw, 15px);
+    height: clamp(44px, 6.5dvh, 56px);
+    padding: 0 0.7em;
+  }
+  nav button,
+  nav span {
+    padding: 0 0.74em;
+  }
+  nav .brand {
+    padding: 0 0.7em 0 0.35em;
+  }
 }
 h1,
 h2,
@@ -100,8 +154,7 @@ p {
   line-height: 1.2;
   letter-spacing: 0.002em;
 }
-.mobile,
-.menu {
+.mobile {
   display: none;
 }
 .explore {
@@ -157,7 +210,7 @@ h2 {
 }
 .label {
   position: absolute;
-  top: 12.25%;
+  top: max(12.25%, 72px);
   display: flex;
   align-items: center;
   gap: 1.8em;
@@ -209,43 +262,11 @@ h2 em {
   .stage {
     --u: min(1vw, 0.61dvh);
   }
-  .desktop,
-  nav {
+  .desktop {
     display: none;
   }
   .mobile {
     display: block;
-  }
-  .logo {
-    width: calc(17.3 * var(--u));
-    left: 8.5%;
-    top: 2.4%;
-  }
-  .menu {
-    position: absolute;
-    display: grid;
-    gap: calc(1.7 * var(--u));
-    top: 3.9%;
-    right: 7%;
-  }
-  .menu i {
-    width: calc(5.8 * var(--u));
-    height: calc(0.5 * var(--u));
-    background: white;
-    border-radius: 10px;
-  }
-  nav.open {
-    display: grid;
-    z-index: 1;
-    top: 8%;
-    left: auto;
-    right: 6%;
-    transform: none;
-    background: #000d0efa;
-    padding: 1.2em;
-    font-size: 18px;
-    gap: 1em;
-    text-align: center;
   }
   h1,
   p {
@@ -541,7 +562,7 @@ main:has(.stage:is([data-mode="static"], [data-mode="reduced"])) {
   .step {
     align-items: start;
     text-align: center;
-    padding-top: 6dvh;
+    padding-top: max(11dvh, 72px);
   }
   .step article {
     width: 100%;
@@ -576,4 +597,14 @@ main:has(.stage:is([data-mode="static"], [data-mode="reduced"])) {
   .step {
   background: radial-gradient(ellipse at 50% 85%, #004b43, transparent 52%);
   align-items: center;
+}
+
+@media (min-aspect-ratio: 1/1) and (max-height: 640px) {
+  .label {
+    top: max(13%, 64px);
+  }
+  h2 {
+    top: max(31%, 100px);
+    font-size: min(5.55vw, 8dvh);
+  }
 }
