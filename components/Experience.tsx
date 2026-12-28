@@ -47,7 +47,7 @@ export default function Experience() {
         </button>
         {links}
         <button
-          className="dots"
+          className="menu-toggle"
           aria-label="Open navigation"
           aria-haspopup="dialog"
           onClick={() => menu.current?.showModal()}

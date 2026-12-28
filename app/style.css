@@ -103,36 +103,42 @@ nav .brand {
 .glass {
   filter: drop-shadow(0 0 6px #00ffde88);
 }
-nav .dots {
+nav .menu-toggle {
   display: none;
 }
 @media (max-width: 768px) {
   nav {
-    left: auto;
-    right: 5vw;
-    transform: none;
-    padding: 0;
-    height: 46px;
+    width: min(90vw, 480px);
+    height: clamp(48px, 7dvh, 60px);
+    padding: 0 8px;
+    justify-content: space-between;
   }
   nav button,
-  nav .brand,
-  nav span {
+  nav span,
+  nav .brand:after {
     display: none;
   }
-  nav .dots {
+  nav .brand,
+  nav .menu-toggle {
     display: flex;
-    width: 66px;
     height: 100%;
+    padding: 0 12px;
     justify-content: center;
-    gap: 6px;
-    padding: 0;
   }
-  .dots i {
-    border-radius: 50%;
-    width: 5px;
-    height: 5px;
+  nav .logo {
+    height: 65%;
+  }
+  nav .menu-toggle {
+    flex-direction: column;
+    gap: 5px;
+    width: 48px;
+  }
+  .menu-toggle i {
+    border-radius: 2px;
+    width: 23px;
+    height: 2px;
     background: #ecfffd;
-    box-shadow: 0 0 9px #4effe999;
+    box-shadow: 0 0 8px #4effe944;
   }
 }
 html:has(.mobile-menu[open]) {
