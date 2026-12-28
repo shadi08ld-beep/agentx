@@ -1,34 +1,126 @@
 import { MathUtils } from "three";
+
 export const timing = {
-  scrollScreens: 3.4,
-  exploreMs: 3200,
-  smoothingMs: 78,
-  hero: [0.01, 0.24],
-  entry: [0, 0.54],
-  veil: [0.24, 0.42],
-  light: [0.42, 0.82],
-  outcome: [0.72, 0.99],
-  crossingSpeed: 0.42,
-  startZ: 2,
-  endZ: -2.5,
-  tunnelDepth: 0.46,
+  scrollScreens: 4.5,
+  exploreMs: 3600,
+  smoothingMs: 58,
+  startZ: 6.0,
+  portalZ: 0.0,
+  tunnelDepth: 4.8,
+  endZ: -12.0,
+  horizonZ: -24.0,
+  // Wide 3D depth separation for dramatic perspective parallax on approach
+  archZ: [0.9, 1.85, 2.85] as const,
+  archDepth: [0.5, 0.56, 0.62] as const,
+  // Normalized scroll windows
+  hero: [0.01, 0.2] as const,
+  veil: [0.06, 0.32] as const,
+  outcome: [0.8, 0.99] as const,
 };
-const ramp = (p: number, [a, b]: number[]) => MathUtils.smootherstep(p, a, b);
-export function frame(p: number, center: number) {
-  const t = ramp(p, timing.entry);
-  // Ease gently at the aperture while retaining forward velocity through it.
-  const crossing = timing.entry[1];
-  const z =
-    timing.startZ * (1 - t) +
-    (crossing - p) * timing.crossingSpeed * t +
-    (timing.endZ + (1 - crossing) * timing.crossingSpeed) *
-      ramp(p, [crossing, 1]);
+
+// Strictly monotonic C1 cubic Hermite keyframes for z(p).
+// Guarantees continuous forward velocity through every arch, the doorway plane,
+// the 4.8-unit 3D corridor, and the emergence into the Outcome horizon.
+const Z_KEYS: ReadonlyArray<readonly [number, number, number]> = [
+  // [progress p, world z, dz/dp]
+  [0.0, 6.0, -5.5],
+  [0.24, 2.85, -16.5], // Passing Arch 3 (z = 2.85)
+  [0.44, 0.0, -17.0], // Physically crossing Doorway plane (z = 0.0)
+  [0.68, -4.8, -22.5], // Physically exiting 3D Corridor (z = -4.8)
+  [0.85, -9.2, -21.0], // Gliding out toward the Outcome horizon
+  [1.0, -12.0, -2.5], // Settling into exact Outcome framing
+];
+
+function sampleZ(p: number): number {
+  const clamped = MathUtils.clamp(p, 0, 1);
+  for (let i = 0; i < Z_KEYS.length - 1; i++) {
+    const [p0, z0, m0] = Z_KEYS[i];
+    const [p1, z1, m1] = Z_KEYS[i + 1];
+    if (clamped <= p1 || i === Z_KEYS.length - 2) {
+      const h = p1 - p0;
+      const t = (clamped - p0) / h;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const h00 = 2 * t3 - 3 * t2 + 1;
+      const h10 = t3 - 2 * t2 + t;
+      const h01 = -2 * t3 + 3 * t2;
+      const h11 = t3 - t2;
+      return h00 * z0 + h10 * h * m0 + h01 * z1 + h11 * h * m1;
+    }
+  }
+  return timing.endZ;
+}
+
+const ramp = (p: number, a: number, b: number) =>
+  MathUtils.smootherstep(p, a, b);
+
+export interface MotionFrame {
+  p: number;
+  z: number;
+  y: number;
+  pitch: number;
+  hero: number;
+  veil: number;
+  archReveal: number;
+  flash: number;
+  horizonHaze: number;
+  emergeDepth: number;
+  out: number;
+}
+
+export function frame(p: number, centerY: number, mobile: boolean): MotionFrame {
+  const cp = MathUtils.clamp(p, 0, 1);
+  const z = sampleZ(cp);
+
+  // Align camera vertically with doorway center before crossing z = 0.
+  const yBlend = ramp(cp, 0.02, 0.42);
+  const y = centerY * yBlend;
+
+  // Natural sightline pitch during approach and open-sky emergence;
+  // strictly 0 at both endpoints (p = 0 and p = 1).
+  const approachPitch =
+    Math.sin(Math.PI * ramp(cp, 0.0, 0.44)) * (mobile ? -0.05 : -0.016);
+  const emergePitch =
+    Math.sin(Math.PI * ramp(cp, 0.65, 0.97)) * (mobile ? 0.022 : 0.018);
+  const rawPitch = approachPitch + emergePitch;
+  const pitch = Math.abs(rawPitch) < 1e-9 ? 0 : rawPitch;
+
+  // Hero typography & navigation disappear gracefully as camera approaches.
+  const hero = 1 - ramp(cp, timing.hero[0], timing.hero[1]);
+
+  // Portal energy veil parts early from the center outward so the receding 3D
+  // arched corridor and distant horizon are clearly visible BEFORE crossing z = 0.
+  const veil = 1 - ramp(cp, timing.veil[0], timing.veil[1]);
+
+  // 3D architectural soffits & sculpted terrain contours awaken immediately on scroll
+  // while remaining 0 at p = 0 to preserve the exact approved Hero composition.
+  const archReveal = ramp(cp, 0.0, 0.12);
+
+  // Brief radiant teal illumination enveloping the camera right as it passes
+  // through the luminous tunnel exit (z ≈ -4.2 to -5.4), never opaque.
+  const flash = ramp(cp, 0.58, 0.675) * (1 - ramp(cp, 0.685, 0.81));
+
+  // Keep distant horizon crisp & recognizable even while glimpsed down the tunnel.
+  const horizonHaze = 0.16 * (1 - ramp(cp, 0.64, 0.84));
+
+  // 3D emergence elements (basin ripples, mist strata, corridor/outcome motes)
+  // active throughout traversal and settling cleanly to 0 at p = 1.
+  const emergeDepth = ramp(cp, 0.2, 0.48) * (1 - ramp(cp, 0.85, 0.985));
+
+  // Outcome typography reveals itself as the camera arrives at its final position.
+  const out = ramp(cp, timing.outcome[0], timing.outcome[1]);
+
   return {
+    p: cp,
     z,
-    y: center * t,
-    hero: 1 - ramp(p, timing.hero),
-    veil: 1 - ramp(p, timing.veil),
-    light: 1 - ramp(p, timing.light),
-    out: ramp(p, timing.outcome),
+    y,
+    pitch,
+    hero,
+    veil,
+    archReveal,
+    flash,
+    horizonHaze,
+    emergeDepth,
+    out,
   };
 }

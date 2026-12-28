@@ -20,14 +20,7 @@ export default function Experience() {
   return (
     <main style={{ height: timing.scrollScreens * 100 + "svh" }}>
       <div ref={stage} className="stage">
-        <div className="backup" aria-hidden="true">
-          <div className="pool" />
-          <div className="passage">
-            <div className="arch" />
-            <div className="ground" />
-          </div>
-        </div>
-        <canvas aria-hidden="true" />
+        <div className="canvas-host" aria-hidden="true" />
         <section className="hero">
           <header>
             <Brand />
