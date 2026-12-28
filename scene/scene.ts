@@ -77,7 +77,7 @@ export function mountScene(stage: HTMLElement) {
     });
     if (p > route.departure)
       finale ??= createFinale(world.scene, camera.aspect, world.centerY);
-    finale?.update(p, trip.flight);
+    finale?.update(trip.flight);
     closing.style.setProperty(
       "--arrival",
       String(T.MathUtils.smootherstep(p, 4.35, 4.62)),

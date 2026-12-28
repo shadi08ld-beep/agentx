@@ -30,6 +30,7 @@ export function createFinale(scene: T.Scene, aspect: number, base: number) {
     root.add(m);
     return m;
   }
+  const illumination = { value: 0 };
   const vertexShader = `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
   // Distant light well, fine radial rays and a dark lower basin.
   sheet(
@@ -39,13 +40,14 @@ export function createFinale(scene: T.Scene, aspect: number, base: number) {
     -118,
     new T.ShaderMaterial({
       vertexShader,
-      fragmentShader: `
+      uniforms: { illumination },
+      fragmentShader: `uniform float illumination;
  varying vec2 v;
  void main(){
  vec2 p=(v-.5)*vec2(120.,80.);float r=length(p);float a=atan(p.y,p.x);
  float ray=pow(.5+.5*sin(73.*a+sin(a*121.)*2.),6.);
  float fog=exp(-r*.34)*(.88+ray*.12)+.07*exp(-abs(r-6.)*.42);
- vec3 col=vec3(.001,.016,.019)+vec3(.003,.75,.66)*fog*smoothstep(-6.,-.6,p.y);
+ vec3 col=vec3(.001,.016,.019)+vec3(.003,.75,.66)*illumination*fog*smoothstep(-6.,-.6,p.y);
  gl_FragColor=vec4(col,1.);}`,
     }),
   );
@@ -65,15 +67,15 @@ export function createFinale(scene: T.Scene, aspect: number, base: number) {
         depthWrite: false,
         blending: T.AdditiveBlending,
         vertexShader,
-        uniforms: { index: { value: i } },
-        fragmentShader: `varying vec2 v;uniform float index;
+        uniforms: { illumination, index: { value: i } },
+        fragmentShader: `varying vec2 v;uniform float index, illumination;
  void main(){
  vec2 p=(v-.5)*2.6;float d=length(p)-1.;float a=atan(p.y,p.x);
  float aa=max(.0009,fwidth(d));float rim=1.-smoothstep(.0,aa*1.3,abs(d));
  float shine=pow(.5+.5*cos(3.*a+index*.61),7.);
  float tick=step(.955,cos(a*144.))*(1.-smoothstep(.002,.009,abs(d-.019)));
  float b=(rim+.18*tick+.105*exp(-abs(d)*55.))*(.29+.68*shine);
- b*=smoothstep(-.64,.14,p.y);
+ b*=illumination*smoothstep(-.64,.14,p.y);
  gl_FragColor=vec4(vec3(.12,.97,.85)*b,1.);}`,
       }),
     );
@@ -101,10 +103,11 @@ export function createFinale(scene: T.Scene, aspect: number, base: number) {
   const glass = keep(
     new T.ShaderMaterial({
       side: T.DoubleSide,
+      uniforms: { illumination },
       vertexShader: `
  varying vec3 pt; varying vec3 n;
  void main(){pt=position;n=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec3 pt;varying vec3 n;
+      fragmentShader: `uniform float illumination; varying vec3 pt;varying vec3 n;
  void main(){
  float t=(pt.y-10.)/38.;
  float edge=1.-abs(normalize(n).z);
@@ -112,7 +115,7 @@ export function createFinale(scene: T.Scene, aspect: number, base: number) {
  float light=.045+.59*t*t+.5*exp(-line*.25)+.42*exp(-abs(line-32.)*.22);
  vec3 col=vec3(.01,.92,.83)*light+vec3(.6,1.,.95)*pow(max(t,0.),10.);
  col+=vec3(.63,1.,.95)*smoothstep(.02,.45,edge);
- gl_FragColor=vec4(col,1.);}`,
+ gl_FragColor=vec4(col*illumination,1.);}`,
     }),
   );
   for (const x of [-1, 1])
@@ -174,22 +177,11 @@ export function createFinale(scene: T.Scene, aspect: number, base: number) {
     brush.scale(-1, 1);
   }
   brush.drawImage(artwork, 0, 0, 132, 100);
-  // Two sliding doors hide the chamber until the report has been delivered.
-  const gates = [-1, 1].map(() =>
-    sheet(100, 90, 0, -85, new T.MeshBasicMaterial({ color: 0x000405 })),
-  );
-  const seams = [-1, 1].map(() =>
-    sheet(0.024, 90, 0, -84.99, new T.MeshBasicMaterial({ color: 0x62ffe8 })),
-  );
-  let gap = 0;
-  function update(p: number, flight: number) {
-    root.visible = p > route.departure;
-    gap = T.MathUtils.smootherstep(p, 3.86, 4.21) * 18;
-    gates.forEach((m, i) => {
-      m.position.x = (i ? 1 : -1) * (50 + gap);
-      seams[i].position.x = (i ? 1 : -1) * gap;
-      seams[i].visible = gap > 0.002;
-    });
+  function update(flight: number) {
+    root.visible = flight > 0;
+    // Bring the distant lights up as the camera clears the report.
+    illumination.value = T.MathUtils.smoothstep(flight, 0, 0.26);
+    name.material.color.setScalar(illumination.value ** 2);
     mark.rotation.y = -0.5 * (1 - flight);
   }
   function paint(ctx: CanvasRenderingContext2D, camera: T.PerspectiveCamera) {
@@ -200,13 +192,7 @@ export function createFinale(scene: T.Scene, aspect: number, base: number) {
       return [((1 + a.x) * w) / 2, ((1 - a.y) * h) / 2];
     };
     ctx.save();
-    if (camera.position.z > -85) {
-      const [l] = project(-gap, 0, -85),
-        [r] = project(gap, 0, -85);
-      ctx.beginPath();
-      ctx.rect(l, 0, r - l, h);
-      ctx.clip();
-    }
+    ctx.globalAlpha = illumination.value;
     const [x, y] = project(0, center, logoZ);
     const unit = h / (camera.position.z - logoZ);
     const g = ctx.createRadialGradient(x, y, 0, x, y, unit * 4);
