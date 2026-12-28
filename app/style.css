@@ -39,10 +39,14 @@ section {
 .hero {
   opacity: var(--hero);
 }
+main {
+  --nav-top: max(env(safe-area-inset-top), clamp(8px, 2dvh, 24px));
+  --nav-height: clamp(48px, 8.5dvh, 84px);
+}
 nav {
   position: fixed;
   z-index: 10;
-  top: max(env(safe-area-inset-top), clamp(8px, 2dvh, 24px));
+  top: var(--nav-top);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -53,7 +57,7 @@ nav {
     500 clamp(20px, 1.65vw, 28px)/1 "Cormorant Garamond",
     serif;
   letter-spacing: 0.015em;
-  height: clamp(48px, 8.5dvh, 84px);
+  height: var(--nav-height);
   border-radius: 999px;
   border: 1px solid #bcfff22e;
   background: linear-gradient(160deg, #d2fff510, transparent 50%), #021212aa;
@@ -107,9 +111,11 @@ nav .menu-toggle {
   display: none;
 }
 @media (max-width: 768px) {
+  main {
+    --nav-height: clamp(48px, 7dvh, 60px);
+  }
   nav {
     width: min(90vw, 480px);
-    height: clamp(48px, 7dvh, 60px);
     padding: 0 8px;
     justify-content: space-between;
   }
@@ -697,7 +703,7 @@ main:has(.stage:is([data-mode="static"], [data-mode="reduced"])) {
   .step {
     align-items: start;
     text-align: center;
-    padding-top: max(11dvh, 72px);
+    padding-top: calc(var(--nav-top) + var(--nav-height) + clamp(24px, 3.5dvh, 40px));
   }
   .step article {
     width: 100%;
